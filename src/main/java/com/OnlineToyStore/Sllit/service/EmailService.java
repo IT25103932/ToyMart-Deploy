@@ -9,6 +9,11 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.List;
 
 @Service
@@ -31,6 +36,13 @@ public class EmailService {
 
     @Value("${toymart.admin.email:toymart.web@gmail.com}")
     private String adminEmail;
+
+    @Value("${brevo.api.key:}")
+    private String brevoApiKey;
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
 
     public void sendWelcomeEmail(User user, String verificationCode) {
         String body = "Welcome to ToyMart, " + user.getUsername() + "!\n\n"
@@ -154,6 +166,11 @@ public class EmailService {
             return;
         }
         try {
+            if (isBrevoReady()) {
+                sendEmailWithBrevo(to, subject, body);
+                return;
+            }
+
             SimpleMailMessage mail = new SimpleMailMessage();
             mail.setFrom(fromAddress);
             mail.setTo(to);
@@ -166,11 +183,55 @@ public class EmailService {
     }
 
     private boolean isMailReady() {
-        return mailEnabled
-                && mailSender != null
+        return mailEnabled && (isBrevoReady()
+                || (mailSender != null
                 && username != null
                 && !username.trim().isEmpty()
                 && password != null
-                && !password.trim().isEmpty();
+                && !password.trim().isEmpty()));
+    }
+
+    private boolean isBrevoReady() {
+        return brevoApiKey != null && !brevoApiKey.trim().isEmpty();
+    }
+
+    private void sendEmailWithBrevo(String to, String subject, String body) {
+        try {
+            String payload = "{"
+                    + "\"sender\":{\"name\":\"ToyMart\",\"email\":\"" + escapeJson(fromAddress) + "\"},"
+                    + "\"to\":[{\"email\":\"" + escapeJson(to) + "\"}],"
+                    + "\"subject\":\"" + escapeJson(subject) + "\","
+                    + "\"textContent\":\"" + escapeJson(body) + "\""
+                    + "}";
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.brevo.com/v3/smtp/email"))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("api-key", brevoApiKey)
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                System.err.println("ToyMart Brevo email failed: HTTP " + response.statusCode()
+                        + " - " + response.body());
+            }
+        } catch (Exception ex) {
+            System.err.println("ToyMart Brevo email failed: " + ex.getMessage());
+        }
+    }
+
+    private String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t");
     }
 }
