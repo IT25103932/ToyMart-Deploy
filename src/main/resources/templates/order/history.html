@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Orders - ToyMart</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="navbar-brand">ToyMart</a>
+  <ul class="navbar-nav">
+    <li><a href="/toys">Toys</a></li>
+    <li th:if="${isAdmin}"><a href="/dashboard">Dashboard</a></li>
+    <li th:if="${isAdmin}"><a href="/users">Users</a></li>
+    <li th:if="${isAdmin}"><a href="/orders">All Orders</a></li>
+    <li th:if="${isAdmin}"><a href="/inventory">Inventory</a></li>
+    <li th:if="${isCustomer}">
+      <a href="/cart" class="nav-cart-link" data-cart-open>Cart <span class="nav-cart-badge" th:text="${cartItemCount}">0</span></a>
+    </li>
+    <li th:if="${isCustomer}"><a href="/orders/history" class="active">My Orders</a></li>
+    <li th:if="${isLoggedIn}"><a href="/reviews">Reviews</a></li>
+    <li th:if="${isCustomer}"><a href="/messages/mine">Messages</a></li>
+    <li th:if="${isAdmin}"><a href="/messages/admin">Inbox</a></li>
+    <li th:if="${isLoggedIn}">
+      <a href="/users/profile" style="color:var(--accent);" th:text="${loggedInUser?.username}">Profile</a>
+    </li>
+    <li th:if="${!isLoggedIn}"><a href="/users/login">Login</a></li>
+    <li th:if="${!isLoggedIn}"><a href="/users/register">Register</a></li>
+    <li th:if="${isLoggedIn}"><a href="/users/logout" style="color:rgba(255,150,150,0.85);">Logout</a></li>
+  </ul>
+</nav>
+
+<main class="page customer-orders-page">
+  <section class="orders-hero">
+    <div>
+      <p class="section-eyebrow">Order history</p>
+      <h1>My Orders</h1>
+      <p>Track every ToyMart purchase with product photos, payment status, bills, and review shortcuts.</p>
+    </div>
+    <a href="/toys" class="btn btn-primary">Continue Shopping</a>
+  </section>
+
+  <div class="alert-success order-alert" th:if="${success}" th:text="${success}"></div>
+
+  <nav class="order-filter-tabs" aria-label="Order status filters">
+    <a th:href="@{/orders/history}"
+       th:class="${currentStatus == 'ALL'} ? 'order-filter-tab active' : 'order-filter-tab'">
+      <span>All</span><strong th:text="${allCount}">0</strong>
+    </a>
+    <a th:href="@{/orders/history(status='PENDING')}"
+       th:class="${currentStatus == 'PENDING'} ? 'order-filter-tab pending active' : 'order-filter-tab pending'">
+      <span>Pending</span><strong th:text="${pendingCount}">0</strong>
+    </a>
+    <a th:href="@{/orders/history(status='SHIPPED')}"
+       th:class="${currentStatus == 'SHIPPED'} ? 'order-filter-tab shipped active' : 'order-filter-tab shipped'">
+      <span>Shipped</span><strong th:text="${shippedCount}">0</strong>
+    </a>
+    <a th:href="@{/orders/history(status='DELIVERED')}"
+       th:class="${currentStatus == 'DELIVERED'} ? 'order-filter-tab delivered active' : 'order-filter-tab delivered'">
+      <span>Delivered</span><strong th:text="${deliveredCount}">0</strong>
+    </a>
+    <a th:href="@{/orders/history(status='CANCELLED')}"
+       th:class="${currentStatus == 'CANCELLED'} ? 'order-filter-tab cancelled active' : 'order-filter-tab cancelled'">
+      <span>Cancelled</span><strong th:text="${cancelledCount}">0</strong>
+    </a>
+  </nav>
+
+  <section class="customer-order-list" th:if="${orders != null and !orders.isEmpty()}">
+    <article th:each="order : ${orders}" class="customer-order-card">
+      <div class="order-card-top">
+        <div>
+          <span th:text="${order.status}"
+                th:class="${order.status == 'PENDING' ? 'badge-status s-pending' :
+                          (order.status == 'SHIPPED' ? 'badge-status s-shipped' :
+                          (order.status == 'DELIVERED' ? 'badge-status s-delivered' : 'badge-status s-cancelled'))}">
+            Pending
+          </span>
+          <p class="order-meta-line">
+            <span th:text="${order.orderDate}">2026-05-21</span>
+            <span>Order No: <strong th:text="${order.orderId}">ORD-001</strong></span>
+          </p>
+        </div>
+        <div class="order-total-box">
+          <span>Total</span>
+          <strong>Rs. <span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 'COMMA', 2, 'POINT')}">0.00</span></strong>
+        </div>
+      </div>
+
+      <div class="order-product-row">
+        <div class="order-product-image">
+          <img th:if="${orderImages[order.orderId] != null and !#strings.isEmpty(orderImages[order.orderId])}"
+               th:src="${orderImages[order.orderId]}"
+               th:alt="${order.toyName}"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';"/>
+          <span th:style="${orderImages[order.orderId] != null and !#strings.isEmpty(orderImages[order.orderId])} ? 'display:none;' : 'display:grid;'">Toy</span>
+        </div>
+
+        <div class="order-product-info">
+          <h2 th:text="${order.toyName}">Toy Name</h2>
+          <p>
+            Rs.
+            <span th:text="${#numbers.formatDecimal(order.totalAmount / order.quantity, 1, 'COMMA', 2, 'POINT')}">0.00</span>
+            x <span th:text="${order.quantity}">1</span>
+          </p>
+          <div class="order-payment-line">
+            <span th:text="${order.paymentMethod == 'ONLINE' ? 'Card Payment' : 'Cash on Delivery'}">Payment</span>
+            <span th:text="${order.paymentStatus}"
+                  th:class="${order.paymentStatus == 'PAID' ? 'p-paid' :
+                            (order.paymentStatus == 'REFUNDED' ? 'p-refunded' : 'p-unpaid')}">
+              PAID
+            </span>
+          </div>
+        </div>
+
+        <div class="order-card-actions">
+          <a th:href="@{/reviews/submit(toyId=${order.toyId})}" class="order-review-link">Rate &amp; Review Product</a>
+          <a th:href="@{/orders/detail/{id}(id=${order.orderId})}" class="btn btn-outline">Order Details</a>
+          <a th:href="@{/orders/bill/{id}(id=${order.orderId})}" class="btn btn-primary">Bill</a>
+          <a th:if="${order.status == 'PENDING'}"
+             th:href="@{/orders/cancel/{id}(id=${order.orderId})}"
+             class="btn btn-danger"
+             onclick="return confirm('Are you sure you want to cancel this order?')">
+            Cancel
+          </a>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <section class="orders-empty-state" th:if="${orders == null or orders.isEmpty()}">
+    <span>ToyMart</span>
+    <h2>No orders found</h2>
+    <p th:text="${currentStatus == 'ALL'} ? 'Your first toy order will appear here.' : 'No orders match this status yet.'">
+      Your first toy order will appear here.
+    </p>
+    <a href="/toys" class="btn btn-primary">Browse Toys</a>
+  </section>
+</main>
+
+<div th:if="${isCustomer}" th:replace="~{fragments/cart-drawer :: cartDrawer}"></div>
+<script th:if="${isCustomer}" th:src="@{/js/cart-drawer.js}"></script>
+</body>
+</html>

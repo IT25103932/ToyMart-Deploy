@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>ToyMart - Online Toy Store</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<nav class="navbar">
+    <a href="/" class="navbar-brand">
+        <img src="/images/toymart-logo.png" alt="ToyMart Logo" class="brand-logo">
+    </a>
+    <div class="train-track" aria-hidden="true">
+        <img src="/images/train.png" alt="" class="moving-train">
+    </div>
+    <ul class="navbar-nav">
+        <li><a href="/toys">Catalog</a></li>
+        <li th:if="${isAdmin}"><a href="/dashboard">Dashboard</a></li>
+        <li th:if="${isAdmin}"><a href="/users">Users</a></li>
+        <li th:if="${isAdmin}"><a href="/orders">Orders</a></li>
+        <li th:if="${isAdmin}"><a href="/inventory">Inventory</a></li>
+        <li th:if="${loggedInUser != null and loggedInUser.role == 'CUSTOMER'}">
+            <a href="/cart" class="nav-cart-link" data-cart-open>Cart <span class="nav-cart-badge" th:text="${cartItemCount}">0</span></a>
+        </li>
+        <li th:if="${loggedInUser != null and loggedInUser.role == 'CUSTOMER'}"><a href="/orders/history">My Orders</a></li>
+        <li th:if="${isLoggedIn}"><a href="/reviews">Reviews</a></li>
+        <li th:if="${loggedInUser != null and loggedInUser.role == 'CUSTOMER'}"><a href="/messages/mine">Messages</a></li>
+        <li th:if="${isAdmin}"><a href="/messages/admin">Inbox</a></li>
+        <li th:if="${isLoggedIn}">
+            <a href="/users/profile" th:text="${loggedInUser?.username}">Profile</a>
+        </li>
+        <li th:if="${!isLoggedIn}"><a href="/users/login">Login</a></li>
+        <li th:if="${!isLoggedIn}"><a href="/users/register">Register</a></li>
+        <li th:if="${isLoggedIn}"><a href="/users/logout">Logout</a></li>
+    </ul>
+</nav>
+
+<main class="home-page">
+    <section class="home-hero">
+        <div class="home-hero-copy">
+            <p class="section-eyebrow">ToyMart Sri Lanka</p>
+            <h1>Find toys that make every day feel brighter.</h1>
+            <p>
+                Browse playful, safe, and educational toys with a clean shopping experience,
+                quick checkout, real reviews, and easy order tracking.
+            </p>
+            <div class="home-hero-actions">
+                <a href="/toys" class="btn btn-primary">Shop Catalog</a>
+                <a th:if="${!isLoggedIn}" href="/users/register" class="btn btn-outline">Create Account</a>
+                <a th:if="${isAdmin}" href="/dashboard" class="btn btn-outline">Admin Dashboard</a>
+                <a th:if="${loggedInUser != null and loggedInUser.role == 'CUSTOMER'}" href="/orders/history" class="btn btn-outline">My Orders</a>
+            </div>
+            <div class="home-trust-row">
+                <span><strong th:text="${totalToys}">0</strong> toys</span>
+                <span><strong th:text="${totalOrders}">0</strong> orders</span>
+                <span><strong th:text="${totalReviews}">0</strong> reviews</span>
+            </div>
+        </div>
+
+        <div class="home-hero-showcase">
+            <div class="hero-photo-stack">
+                <img src="/images/hero-toys-1.jpg" alt="ToyMart toy collection" class="hero-photo-main">
+                <img src="/images/category-educational.png" alt="Educational toys" class="hero-photo-float float-one">
+                <img src="/images/category-electronic.png" alt="Electronic toys" class="hero-photo-float float-two">
+            </div>
+            <div class="hero-mini-card">
+                <span>Featured pick</span>
+                <strong th:text="${featuredToys != null and !featuredToys.isEmpty() ? featuredToys[0].name : 'ToyMart Favorites'}">
+                    ToyMart Favorites
+                </strong>
+                <a href="/toys">View catalog</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="home-category-section">
+        <div class="section-title compact">
+            <p class="section-eyebrow">Shop by category</p>
+            <h2>Start with what they love</h2>
+        </div>
+        <div class="home-category-grid">
+            <a href="/toys" class="home-category-card all">
+                <img src="/images/category-all.png" alt="All toys">
+                <span>All Toys</span>
+                <strong>Browse everything</strong>
+            </a>
+            <a href="/toys?category=EDUCATIONAL" class="home-category-card educational">
+                <img src="/images/category-educational.png" alt="Educational toys">
+                <span>Educational</span>
+                <strong>Learning sets</strong>
+            </a>
+            <a href="/toys?category=ELECTRONIC" class="home-category-card electronic">
+                <img src="/images/category-electronic.png" alt="Electronic toys">
+                <span>Electronic</span>
+                <strong>RC and gadgets</strong>
+            </a>
+            <a href="/toys?category=SOFT" class="home-category-card soft">
+                <img src="/images/category-soft.png" alt="Soft toys">
+                <span>Soft Toys</span>
+                <strong>Plush favorites</strong>
+            </a>
+            <a href="/toys?category=GENERAL" class="home-category-card general">
+                <img src="/images/category-pretend.png" alt="Pretend play toys">
+                <span>Pretend Play</span>
+                <strong>Creative fun</strong>
+            </a>
+        </div>
+    </section>
+
+    <section class="home-featured-section" th:if="${featuredToys != null and !featuredToys.isEmpty()}">
+        <div class="home-section-header">
+            <div>
+                <p class="section-eyebrow">Popular toys</p>
+                <h2>Trending in the catalog</h2>
+            </div>
+            <a href="/toys" class="btn btn-outline">View All</a>
+        </div>
+
+        <div class="home-featured-grid">
+            <a class="home-toy-card"
+               th:each="toy : ${featuredToys}"
+               th:href="@{/toys/{id}(id=${toy.toyId})}">
+                <div class="home-toy-image">
+                    <img th:if="${toy.imageUrl != null and !#strings.isEmpty(toy.imageUrl)}"
+                         th:src="${toy.imageUrl}"
+                         th:alt="${toy.name}"/>
+                    <span th:unless="${toy.imageUrl != null and !#strings.isEmpty(toy.imageUrl)}">ToyMart</span>
+                </div>
+                <div>
+                    <small th:text="${toy.category}">Category</small>
+                    <h3 th:text="${toy.name}">Toy Name</h3>
+                    <strong>Rs. <span th:text="${#numbers.formatDecimal(toy.price, 1, 'COMMA', 2, 'POINT')}">0.00</span></strong>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <section class="home-experience-section">
+        <div class="home-experience-card">
+            <span>01</span>
+            <h3>Browse the catalog</h3>
+            <p>Use categories, search, product photos, and stock badges to find the right toy faster.</p>
+        </div>
+        <div class="home-experience-card">
+            <span>02</span>
+            <h3>Add to cart</h3>
+            <p>Choose quantity, review the side cart drawer, and move into checkout smoothly.</p>
+        </div>
+        <div class="home-experience-card">
+            <span>03</span>
+            <h3>Track and review</h3>
+            <p>View order history, download bills, and share reviews after purchase.</p>
+        </div>
+    </section>
+
+    <section class="home-shortcut-section">
+        <div class="home-section-header">
+            <div>
+                <p class="section-eyebrow">Quick access</p>
+                <h2>Your next action</h2>
+            </div>
+        </div>
+        <div class="home-shortcut-grid">
+            <a href="/toys" class="home-shortcut-card">
+                <span>Catalog</span>
+                <strong>Browse available toys</strong>
+            </a>
+            <a th:if="${loggedInUser != null and loggedInUser.role == 'CUSTOMER'}" href="/cart" class="home-shortcut-card" data-cart-open>
+                <span>Cart</span>
+                <strong>Review selected items</strong>
+            </a>
+            <a th:if="${loggedInUser != null and loggedInUser.role == 'CUSTOMER'}" href="/orders/history" class="home-shortcut-card">
+                <span>Orders</span>
+                <strong>Track purchases</strong>
+            </a>
+            <a th:if="${isAdmin}" href="/dashboard" class="home-shortcut-card">
+                <span>Dashboard</span>
+                <strong>Manage performance</strong>
+            </a>
+            <a th:if="${isAdmin}" href="/inventory" class="home-shortcut-card">
+                <span>Inventory</span>
+                <strong>Check stock levels</strong>
+            </a>
+            <a th:if="${!isLoggedIn}" href="/users/login" class="home-shortcut-card">
+                <span>Login</span>
+                <strong>Continue shopping</strong>
+            </a>
+        </div>
+    </section>
+</main>
+
+<footer class="home-footer">
+    <div class="home-footer-grid">
+        <div>
+            <img src="/images/toymart-logo.png" alt="ToyMart" class="footer-logo">
+            <p>Safe, fun, and affordable toys with a modern online shopping experience.</p>
+        </div>
+        <div>
+            <h4>Shop</h4>
+            <a href="/toys">All Toys</a>
+            <a href="/toys?category=EDUCATIONAL">Educational Toys</a>
+            <a href="/toys?category=ELECTRONIC">Electronic Toys</a>
+            <a href="/toys?category=SOFT">Soft Toys</a>
+        </div>
+        <div>
+            <h4>Account</h4>
+            <a th:if="${!isLoggedIn}" href="/users/login">Login</a>
+            <a th:if="${!isLoggedIn}" href="/users/register">Register</a>
+            <a th:if="${isLoggedIn}" href="/users/profile">My Profile</a>
+            <a th:if="${loggedInUser != null and loggedInUser.role == 'CUSTOMER'}" href="/orders/history">My Orders</a>
+        </div>
+        <div>
+            <h4>Support</h4>
+            <a href="/messages/contact">Contact Us</a>
+            <a href="/reviews">Reviews</a>
+            <a th:if="${loggedInUser != null and loggedInUser.role == 'CUSTOMER'}" href="/messages/mine">Messages</a>
+            <a th:if="${isAdmin}" href="/messages/admin">Inbox</a>
+        </div>
+    </div>
+    <p class="footer-bottom">© 2026 Online Toy Store Management System. All rights reserved.</p>
+</footer>
+
+<th:block th:if="${loggedInUser != null and loggedInUser.role == 'CUSTOMER'}">
+    <div th:replace="~{fragments/cart-drawer :: cartDrawer}"></div>
+    <script th:src="@{/js/cart-drawer.js}"></script>
+</th:block>
+</body>
+</html>
